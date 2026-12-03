@@ -26,6 +26,9 @@ jobs:
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
+        with:
+          # 若 repo 尚未啟用 Pages，讓這個 workflow 直接啟用（source = GitHub Actions）
+          enablement: true
 
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
