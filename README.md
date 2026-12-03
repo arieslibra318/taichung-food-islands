@@ -6,7 +6,7 @@
 
 ---
 
-以 **Three.js r160 + CSS2DRenderer + 程序化建模** 打造的台中美食微縮浮島互動地圖。收錄 **26 座六角美食浮島**（8 大夜市商圈、4 座傳統市場、8 間經典小吃老店、6 處甜點伴手禮聚落）與 **22 條跨島美食動線**，支援日夜四時段光影切換、二頭身卡通食客漫遊、分類篩選與關鍵字搜尋，並可外接 Lyria 3 背景配樂與 Gemini TTS 語音導覽。
+以 **Three.js r160 + CSS2DRenderer + 程序化建模** 打造的台中美食微縮浮島互動地圖。收錄 **26 座六角美食浮島**（8 大夜市商圈、4 座傳統市場、8 間經典小吃老店、6 處甜點伴手禮聚落）與 **22 條跨島美食動線**，支援日夜四時段光影切換、二頭身卡通食客漫遊、分類篩選與關鍵字搜尋。
 
 > 本專案以 [`hex-island-3d-map`](./.agents/skills/hex-island-3d-map/SKILL.md) skill 製作，資料主題改為「台中美食」，3D 地標改為**不依賴 Blender 的程序化生成**（skill 中的 fallback 路線）。
 
@@ -65,7 +65,7 @@ taichung-food-islands/
 ├── environment.js               # 天空穹頂著色器、海面／波紋與四時段光影插值
 ├── characters.js                # 二頭身卡通食客生成與步行動畫
 ├── simulation.js                # 最短路徑計算、3D 動線弧線與美食日誌事件推播
-├── audio.js                     # 背景音樂控制、TTS 請求與自動音量壓低（Ducking）
+├── audio.js                     # 背景音樂控制（選用）
 ├── app.js                       # 場景編排、鏡頭飛行、Raycasting 互動與 UI 事件綁定
 ├── server.py                    # Python 本機伺服器與 /api/audio-status、/api/tts API
 ├── vendor/three/                # Three.js r160（離線用，MIT License）
@@ -80,7 +80,7 @@ taichung-food-islands/
 ## 線上版本
 
 - **Live Demo**：<https://arieslibra318.github.io/taichung-food-islands/>（GitHub Pages，Three.js 已隨專案提供，不依賴任何外部 CDN）
-- 線上版沒有 `server.py`，因此不提供 Lyria 3 背景配樂與 Gemini TTS 語音導覽；其餘 3D 場景、日夜切換、角色模擬與所有互動功能完全相同。
+- 線上版沒有 `server.py`，因此沒有背景配樂（配樂按鈕會自動隱藏）；其餘 3D 場景、日夜切換、角色模擬與所有互動功能完全相同。
 
 ---
 
@@ -94,15 +94,15 @@ python server.py
 
 預設在 `http://localhost:8769/` 啟動（可用環境變數 `PORT` 指定其他埠號）。因為使用原生 ES Modules，**請務必透過伺服器開啟，不要直接雙擊 index.html**。
 
-### 2.（選用）啟用語音導覽與背景配樂
+### 2.（選用）產生背景配樂
 
 ```bash
 cp .env.example .env
 # 編輯 .env 填入 OPENROUTER_API_KEY=你的金鑰
-python scripts/generate_bgm.py      # 生成背景配樂
+python scripts/generate_bgm.py      # 以 OpenRouter Lyria 3 生成背景配樂
 ```
 
-未設定金鑰時，3D 場景、日夜切換、角色模擬與所有互動仍完全正常，只會自動關閉語音導覽。
+產生完成後重新啟動伺服器，工具列才會出現「配樂」按鈕。沒有配樂檔時整張地圖的其他功能完全不受影響。
 
 > 本儲存庫不包含任何真實 API Key（`.env` 已列入 `.gitignore`）。
 

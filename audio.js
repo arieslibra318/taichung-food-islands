@@ -1,56 +1,34 @@
+// 背景音樂控制（可選）。
+// 需要先用 scripts/generate_bgm.py 產生 assets/audio/bgm_taichung_food.*，
+// 並透過 server.py 的 /api/audio-status 取得。沒有配樂檔時，app.js 會自動隱藏配樂按鈕。
 export function createAudioController() {
-  const BGM_NORMAL_VOL = 0.28;
-  const BGM_DUCKED_VOL = 0.06;
+  const BGM_VOLUME = 0.28;
 
   let bgmAudio = null;
   let bgmUrl = null;
   let bgmEnabled = false;
-  let voiceEnabled = true;
-  let ttsReady = true;
 
-  const speechAudio = new Audio();
-  speechAudio.preload = 'auto';
-  const ttsBlobCache = new Map();
-  let activeAbort = null;
-  let activeStateCb = null;
-  let currentSpeechState = 'idle';
-
-  function emitState(state) {
-    currentSpeechState = state;
-    if (activeStateCb) activeStateCb(state);
-    updateBgmVolume();
-  }
-
-  function updateBgmVolume() {
-    if (!bgmAudio) return;
-    bgmAudio.volume = currentSpeechState === 'playing' ? BGM_DUCKED_VOL : BGM_NORMAL_VOL;
+  // server.py 只綁 127.0.0.1，所以只有本機執行時才有 /api/audio-status。
+  // 靜態託管（GitHub Pages）直接跳過，避免在 console 留下 404。
+  function hasLocalServer() {
+    const h = location.hostname;
+    return h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || h === '::1';
   }
 
   async function initStatus() {
+    if (!hasLocalServer()) return;
     try {
       const res = await fetch('./api/audio-status');
-      if (!res.ok) {
-        // 靜態託管（沒有 server.py）時沒有 TTS 服務，直接關閉語音導覽
-        voiceEnabled = false;
-        ttsReady = false;
-        return;
-      }
+      if (!res.ok) return;
       const status = await res.json();
-      if (status.ttsReady === false) {
-        // 沒有 OPENROUTER_API_KEY 時不要一直打 /api/tts
-        voiceEnabled = false;
-        ttsReady = false;
-      }
       if (status.hasBgm && status.bgmUrl) {
         bgmUrl = status.bgmUrl;
         bgmAudio = new Audio(bgmUrl);
         bgmAudio.loop = true;
-        bgmAudio.volume = BGM_NORMAL_VOL;
+        bgmAudio.volume = BGM_VOLUME;
       }
     } catch {
-      // 取不到音訊狀態就當作沒有語音服務，不再打 /api/tts
-      voiceEnabled = false;
-      ttsReady = false;
+      // 靜態託管（沒有 server.py）時沒有 /api/audio-status，維持無配樂狀態
     }
   }
   const statusPromise = initStatus();
@@ -62,7 +40,7 @@ export function createAudioController() {
       bgmAudio.pause();
       bgmEnabled = false;
     } else {
-      updateBgmVolume();
+      bgmAudio.volume = BGM_VOLUME;
       try {
         await bgmAudio.play();
         bgmEnabled = true;
@@ -73,94 +51,11 @@ export function createAudioController() {
     return bgmEnabled;
   }
 
-  function stopSpeech() {
-    if (activeAbort) {
-      activeAbort.abort();
-      activeAbort = null;
-    }
-    speechAudio.pause();
-    speechAudio.currentTime = 0;
-    emitState('idle');
-  }
-
-  function setVoiceEnabled(on) {
-    voiceEnabled = Boolean(on);
-    if (!voiceEnabled) {
-      stopSpeech();
-    }
-  }
-
-  speechAudio.addEventListener('ended', () => emitState('idle'));
-  speechAudio.addEventListener('error', () => emitState('error'));
-
-  async function speak(id, text, onStateChange) {
-    if (onStateChange) activeStateCb = onStateChange;
-
-    if (activeAbort) {
-      activeAbort.abort();
-      activeAbort = null;
-    }
-    speechAudio.pause();
-    speechAudio.currentTime = 0;
-
-    if (!text) {
-      emitState('idle');
-      return;
-    }
-
-    // Instant replay from client blob cache
-    if (ttsBlobCache.has(id)) {
-      speechAudio.src = ttsBlobCache.get(id);
-      try {
-        emitState('playing');
-        await speechAudio.play();
-      } catch {
-        emitState('idle');
-      }
-      return;
-    }
-
-    const controller = new AbortController();
-    activeAbort = controller;
-    emitState('loading');
-
-    try {
-      const res = await fetch('./api/tts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, text }),
-        signal: controller.signal
-      });
-      if (!res.ok) {
-        throw new Error(`TTS HTTP ${res.status}`);
-      }
-      const blob = await res.blob();
-      if (controller.signal.aborted) return;
-
-      const blobUrl = URL.createObjectURL(blob);
-      ttsBlobCache.set(id, blobUrl);
-      speechAudio.src = blobUrl;
-      emitState('playing');
-      await speechAudio.play();
-    } catch (err) {
-      if (err && err.name === 'AbortError') return;
-      console.warn('TTS playback error:', err);
-      emitState('error');
-    } finally {
-      if (activeAbort === controller) {
-        activeAbort = null;
-      }
-    }
-  }
-
   return {
+    ready: statusPromise,
     toggleBgm,
     isBgmEnabled: () => bgmEnabled,
-    setVoiceEnabled,
-    isVoiceEnabled: () => voiceEnabled,
-    isTtsReady: () => ttsReady,
-    getSpeechState: () => currentSpeechState,
-    speak,
-    stopSpeech
+    hasBgm: () => Boolean(bgmAudio),
+    bgmSource: () => bgmUrl
   };
 }

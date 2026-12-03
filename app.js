@@ -112,7 +112,6 @@ let showLog = false;
 
 const sim = createSimulation(scene, world, appendCityLog);
 const audio = createAudioController();
-let currentNarration = null;
 renderer.shadowMap.needsUpdate = true;
 
 let camGoalPos = null;
@@ -144,41 +143,6 @@ const btnCouriers = document.getElementById('btn-couriers');
 const btnFlows = document.getElementById('btn-flows');
 const btnPause = document.getElementById('btn-pause');
 const btnBgm = document.getElementById('btn-bgm');
-const btnVoice = document.getElementById('btn-voice');
-const btnSpeakNow = document.getElementById('btn-speak-now');
-const voiceStatusText = document.getElementById('voice-status-text');
-
-function updateVoiceUI(state) {
-  if (!btnSpeakNow || !voiceStatusText) return;
-  const active = state === 'playing' || state === 'loading';
-  btnSpeakNow.classList.toggle('playing', active);
-  if (state === 'loading') {
-    btnSpeakNow.textContent = '⏳ 生成語音中…';
-    voiceStatusText.textContent = 'Gemini 3.8 TTS 導覽準備中';
-  } else if (state === 'playing') {
-    btnSpeakNow.textContent = '⏹ 停止導覽';
-    voiceStatusText.textContent = '正在語音導覽介紹中';
-  } else if (state === 'error') {
-    btnSpeakNow.textContent = '🔊 重新播放';
-    voiceStatusText.textContent = '語音服務暫時無法使用';
-  } else {
-    btnSpeakNow.textContent = '🔊 播放語音導覽';
-    voiceStatusText.textContent = !audio.isTtsReady()
-      ? '未設定 API Key，語音導覽停用'
-      : audio.isVoiceEnabled()
-        ? '點擊地標自動語音介紹'
-        : '自動語音已關閉（可手動播放）';
-  }
-}
-
-function buildIslandNarration(isl) {
-  const highlights = isl.items.map((it) => `${it.title}，${it.desc}`).join(' ');
-  return `歡迎來到位於${isl.district}的${isl.name}，分類是${isl.category}。${isl.summary} 必吃亮點包含：${highlights} 怎麼去：${isl.transit}。`;
-}
-
-function buildFlowNarration(flow, fromIsl, toIsl) {
-  return `${flow.id}，${flow.title}。這條美食動線從${fromIsl.name}出發，前往${toIsl.name}。${flow.description}`;
-}
 
 controls.addEventListener('start', () => {
   camGoalPos = null;
@@ -332,8 +296,6 @@ function openDetailDrawer() {
 function closeDetailDrawer() {
   selectedIslandId = null;
   selectedFlowId = null;
-  currentNarration = null;
-  audio.stopSpeech();
   sim.highlightFlow(null);
   detailCardEl.classList.add('hidden');
   detailCardEl.inert = true;
@@ -396,13 +358,6 @@ function selectIsland(id) {
   openDetailDrawer();
   updateLabelHighlight();
   renderSidebar();
-
-  currentNarration = { id: `island_${isl.id}`, text: buildIslandNarration(isl) };
-  if (audio.isVoiceEnabled()) {
-    audio.speak(currentNarration.id, currentNarration.text, updateVoiceUI);
-  } else {
-    updateVoiceUI('idle');
-  }
 }
 
 function selectFlow(flowId) {
@@ -458,13 +413,6 @@ function selectFlow(flowId) {
   openDetailDrawer();
   updateLabelHighlight();
   renderSidebar();
-
-  currentNarration = { id: `flow_${flow.id}`, text: buildFlowNarration(flow, fromIsl, toIsl) };
-  if (audio.isVoiceEnabled()) {
-    audio.speak(currentNarration.id, currentNarration.text, updateVoiceUI);
-  } else {
-    updateVoiceUI('idle');
-  }
 }
 
 function resetOverview() {
@@ -531,22 +479,6 @@ btnBgm.addEventListener('click', async () => {
   btnBgm.classList.toggle('active', on);
 });
 
-btnVoice.addEventListener('click', () => {
-  const next = !audio.isVoiceEnabled();
-  audio.setVoiceEnabled(next);
-  btnVoice.classList.toggle('active', next);
-  updateVoiceUI('idle');
-});
-
-btnSpeakNow.addEventListener('click', () => {
-  if (!currentNarration) return;
-  const st = audio.getSpeechState();
-  if (st === 'playing' || st === 'loading') {
-    audio.stopSpeech();
-  } else {
-    audio.speak(currentNarration.id, currentNarration.text, updateVoiceUI);
-  }
-});
 document.getElementById('btn-close-log').addEventListener('click', () => setLogVisibility(false));
 document.getElementById('btn-close-detail').addEventListener('click', closeDetailDrawer);
 document.getElementById('btn-overview').addEventListener('click', resetOverview);
@@ -621,14 +553,12 @@ canvasEl.addEventListener('pointerup', (e) => {
 
 renderSidebar();
 
-// 啟動後同步語音可用狀態：未設定 OPENROUTER_API_KEY 時自動關閉語音導覽
-setTimeout(() => {
-  if (!audio.isTtsReady()) {
-    btnVoice.classList.remove('active');
-    btnVoice.title = '未設定 OPENROUTER_API_KEY，語音導覽停用';
+// 有背景配樂檔時才顯示配樂按鈕（線上靜態版沒有 server.py，不會出現）
+audio.ready.then(() => {
+  if (audio.hasBgm()) {
+    btnBgm.classList.remove('hidden');
   }
-  updateVoiceUI('idle');
-}, 800);
+});
 
 const clock = new THREE.Clock();
 let simElapsed = 0;
