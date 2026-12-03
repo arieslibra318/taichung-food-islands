@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TAICHUNG FLAVOR ISLANDS. 台中美食浮島｜互動式 3D 地圖</title>
+  <link rel="stylesheet" href="./ui.css" />
+  <!-- Three.js r160 以本機 vendor/ 方式載入，工作坊離線也能跑；
+       若想改用 CDN，可換成 https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/build/three.module.js",
+        "three/addons/": "./vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body data-theme="day">
+  <div id="app">
+    <main id="stage" aria-label="互動式 3D 台中美食六角浮島場景">
+      <canvas id="webgl-canvas" aria-label="3D 台中美食浮島畫布"></canvas>
+      <div id="labels" aria-hidden="false"></div>
+
+      <!-- Loading & Error Overlay -->
+      <div id="loading-overlay" class="loading-overlay" role="status" aria-live="polite">
+        <div class="loading-pill">
+          <span class="loading-spinner" aria-hidden="true"></span>
+          <span id="loading-text">正在生成 26 座台中美食 3D 浮島…</span>
+        </div>
+      </div>
+
+      <!-- Top-left Brand Banner & Floating Pill Toolbar -->
+      <header class="hud-top-left">
+        <div class="brand-card">
+          <div class="brand-wordmark">TAICHUNG<br />FLAVOR.</div>
+          <div class="brand-meta">
+            <div class="brand-title">台中美食浮島</div>
+            <div class="brand-sub">NIGHT MARKETS &amp; OLD SHOPS 3D</div>
+          </div>
+        </div>
+
+        <div class="toolbar-row">
+          <div class="pill-group" role="group" aria-label="日夜時段切換">
+            <button class="pill-btn" data-time="dawn" title="清晨 06:00　早市開攤">
+              <span class="icon">🌅</span><span>清晨</span>
+            </button>
+            <button class="pill-btn active" data-time="day" title="白天 12:00　市場午市">
+              <span class="icon">☀️</span><span>白天</span>
+            </button>
+            <button class="pill-btn" data-time="dusk" title="黃昏 18:00　夜市開燈">
+              <span class="icon">🌇</span><span>黃昏</span>
+            </button>
+            <button class="pill-btn" data-time="night" title="夜晚 21:00　宵夜時段">
+              <span class="icon">🌙</span><span>夜晚</span>
+            </button>
+          </div>
+
+          <div class="pill-group" role="group" aria-label="圖層與模式控制">
+            <button class="pill-btn active" id="btn-labels" title="顯示／隱藏美食名牌">
+              <span class="icon">🏷️</span><span>名牌</span>
+            </button>
+            <button class="pill-btn active" id="btn-couriers" title="顯示／隱藏卡通食客">
+              <span class="icon">🍜</span><span>食客</span>
+            </button>
+            <button class="pill-btn active" id="btn-flows" title="顯示／隱藏美食動線弧線">
+              <span class="icon">🔗</span><span>動線</span>
+            </button>
+            <button class="pill-btn" id="btn-pause" title="暫停／繼續模擬">
+              <span class="icon">⏸</span><span>暫停</span>
+            </button>
+            <button class="pill-btn" id="btn-aerial" title="切換鳥瞰視角">
+              <span class="icon">🦅</span><span>鳥瞰</span>
+            </button>
+            <button class="pill-btn" id="btn-log" title="開啟／關閉美食日誌">
+              <span class="icon">📋</span><span>日誌</span>
+            </button>
+            <button class="pill-btn" id="btn-bgm" title="播放／暫停城市背景音樂">
+              <span class="icon">🎵</span><span>配樂</span>
+            </button>
+            <button class="pill-btn active" id="btn-voice" title="切換點選地標時的語音導覽">
+              <span class="icon">🔊</span><span>語音</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Top-right Quick Actions -->
+      <div class="hud-top-right">
+        <button class="quick-btn" id="btn-overview" title="回到全景視角 (Esc)">
+          <span>↗</span><span>全景</span>
+        </button>
+      </div>
+
+      <!-- Left Floating Detail Drawer -->
+      <article id="detail-card" class="detail-card hidden" aria-live="polite" inert>
+        <div class="detail-header">
+          <div>
+            <div class="detail-eyebrow" id="detail-eyebrow">傳統市場 09</div>
+            <h2 class="detail-title" id="detail-title">第二市場</h2>
+            <p class="detail-subtitle" id="detail-subtitle">中區・三民路二段</p>
+          </div>
+          <button class="close-btn" id="btn-close-detail" aria-label="關閉詳情">✕</button>
+        </div>
+        <div class="detail-voice-bar" id="detail-voice-bar">
+          <button type="button" class="voice-play-btn" id="btn-speak-now">🔊 播放語音導覽</button>
+          <span class="voice-status" id="voice-status-text">點擊地標自動語音介紹</span>
+        </div>
+        <p class="detail-summary" id="detail-summary"></p>
+        <div class="detail-transit" id="detail-transit"></div>
+        <div class="detail-section">
+          <div class="section-label" id="detail-items-label">必吃招牌與老店亮點</div>
+          <ul class="detail-items" id="detail-items"></ul>
+        </div>
+        <div class="detail-section" id="detail-links-section">
+          <div class="section-label" id="detail-links-label">串聯的美食動線</div>
+          <div class="chip-list" id="detail-chips"></div>
+        </div>
+      </article>
+
+      <!-- Floating City Log Panel -->
+      <aside id="city-log" class="city-log hidden" aria-label="台中美食動態日誌" inert>
+        <div class="log-header">
+          <div>
+            <span class="log-eyebrow">FOOD LOG</span>
+            <span class="log-title">台中美食動態日誌</span>
+          </div>
+          <button class="close-btn" id="btn-close-log" aria-label="關閉日誌">✕</button>
+        </div>
+        <ul class="log-list" id="log-list"></ul>
+      </aside>
+    </main>
+
+    <!-- Right Index Sidebar -->
+    <aside class="sidebar" aria-label="台中夜市、市場、老店與甜點索引">
+      <div class="sidebar-top">
+        <div class="sidebar-eyebrow">THE TAICHUNG FLAVOR INDEX</div>
+        <h1 class="sidebar-heading">把台中好吃的，連起來。</h1>
+        <p class="sidebar-desc">
+          26 座美食浮島（夜市商圈・傳統市場・經典小吃・甜點伴手禮）/ 22 條美食動線<br />
+          點擊任一地標或動線，走進大台中的立體美食地圖。
+        </p>
+
+        <div class="search-wrap">
+          <input
+            type="search"
+            id="search-input"
+            class="search-input"
+            placeholder="搜尋夜市、市場、爌肉飯、珍奶…"
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="cat-filter-row" role="group" aria-label="分類篩選">
+          <button type="button" class="cat-pill active" data-cat="all">全部</button>
+          <button type="button" class="cat-pill" data-cat="夜市商圈">夜市</button>
+          <button type="button" class="cat-pill" data-cat="傳統市場">市場</button>
+          <button type="button" class="cat-pill" data-cat="經典小吃">老店</button>
+          <button type="button" class="cat-pill" data-cat="甜點伴手禮">甜點</button>
+        </div>
+
+        <div class="tab-bar" role="tablist">
+          <button class="tab-btn active" data-tab="islands" role="tab" aria-selected="true">
+            美食總覽 <span class="tab-count" id="count-islands">26</span>
+          </button>
+          <button class="tab-btn" data-tab="flows" role="tab" aria-selected="false">
+            美食動線 <span class="tab-count" id="count-flows">22</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="sidebar-list" id="sidebar-list"></div>
+    </aside>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
