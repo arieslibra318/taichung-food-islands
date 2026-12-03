@@ -1,5 +1,11 @@
 # TAICHUNG FLAVOR ISLANDS｜台中美食浮島 3D 互動地圖
 
+### 👉 [**開啟互動地圖 Live Demo**](https://arieslibra318.github.io/taichung-food-islands/)
+
+> 直接在瀏覽器操作：拖曳旋轉、點擊浮島看必吃清單、切換清晨／白天／黃昏／夜晚，手機也能開。
+
+---
+
 以 **Three.js r160 + CSS2DRenderer + 程序化建模** 打造的台中美食微縮浮島互動地圖。收錄 **26 座六角美食浮島**（8 大夜市商圈、4 座傳統市場、8 間經典小吃老店、6 處甜點伴手禮聚落）與 **22 條跨島美食動線**，支援日夜四時段光影切換、二頭身卡通食客漫遊、分類篩選與關鍵字搜尋，並可外接 Lyria 3 背景配樂與 Gemini TTS 語音導覽。
 
 > 本專案以 [`hex-island-3d-map`](./.agents/skills/hex-island-3d-map/SKILL.md) skill 製作，資料主題改為「台中美食」，3D 地標改為**不依賴 Blender 的程序化生成**（skill 中的 fallback 路線）。
@@ -7,6 +13,8 @@
 ---
 
 ## 畫面預覽
+
+> 以下為靜態截圖，想實際操作請開 [互動地圖 Live Demo](https://arieslibra318.github.io/taichung-food-islands/)。
 
 ### 日間全景（26 座浮島 × 台灣大道高架）
 ![日間全景](./docs/screenshots/overview-day.png)
@@ -66,6 +74,13 @@ taichung-food-islands/
 ├── .env.example                 # 環境變數範本（不含真實金鑰）
 └── .agents/skills/hex-island-3d-map/   # 可重用的六角浮島地圖 Skill
 ```
+
+---
+
+## 線上版本
+
+- **Live Demo**：<https://arieslibra318.github.io/taichung-food-islands/>（GitHub Pages，Three.js 已隨專案提供，不依賴任何外部 CDN）
+- 線上版沒有 `server.py`，因此不提供 Lyria 3 背景配樂與 Gemini TTS 語音導覽；其餘 3D 場景、日夜切換、角色模擬與所有互動功能完全相同。
 
 ---
 
